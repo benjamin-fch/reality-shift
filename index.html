@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#05030c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>RealityShift</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <video id="camera" autoplay muted playsinline></video>
+  <canvas id="view" aria-label="Vue transformée de la caméra"></canvas>
+
+  <div class="frame" aria-hidden="true">
+    <span class="corner tl"></span><span class="corner tr"></span>
+    <span class="corner bl"></span><span class="corner br"></span>
+    <span class="reticle"></span>
+  </div>
+
+  <header class="hud-top">
+    <div class="world-id">
+      <span class="code" id="world-code">NG-01</span>
+      <h1 id="world-name">Neon Grid</h1>
+      <p id="world-tagline"></p>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>Réel</span><b id="real-pct">15%</b></div>
+      <div class="stat"><span>FPS</span><b id="fps">--</b></div>
+    </div>
+  </header>
+
+  <footer class="dock">
+    <nav class="worlds" id="worlds" aria-label="Mondes"></nav>
+    <div class="controls">
+      <button class="btn peek" id="peek" type="button" aria-label="Maintenir pour voir le réel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>Réel</span>
+      </button>
+      <label class="slider" for="reality">
+        <span class="sr">Part de réel</span>
+        <input id="reality" type="range" min="0" max="100" value="15">
+      </label>
+      <button class="btn icon" id="auto" type="button" aria-pressed="false" aria-label="Glitch automatique">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10M3 12h18M9 17h12"/></svg>
+      </button>
+      <button class="btn icon" id="flip" type="button" aria-label="Changer de caméra">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4"/></svg>
+      </button>
+      <button class="btn icon shot" id="shot" type="button" aria-label="Capturer l'image">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg>
+      </button>
+    </div>
+  </footer>
+
+  <section class="boot" id="boot">
+    <div class="boot-card">
+      <p class="eyebrow">Interface de réalité alternative</p>
+      <h2>RealityShift</h2>
+      <p id="boot-status">Connexion à la caméra…</p>
+      <div class="boot-actions">
+        <button class="btn primary" id="boot-camera" type="button">Ouvrir la caméra</button>
+        <button class="btn" id="boot-demo" type="button">Mode démo</button>
+      </div>
+      <p class="hint">Glisse à gauche ou à droite pour changer de monde. Double-tape pour masquer l'interface.</p>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
