@@ -7,5 +7,6 @@ import anime from './anime.js';
 import thermal from './thermal.js';
 import blueprint from './blueprint.js';
 import prism from './prism.js';
+import dreamscape from './dreamscape.js';
 
-export const WORLDS = [neonGrid, voxel, glyphRain, anime, thermal, blueprint, prism];
+export const WORLDS = [dreamscape, neonGrid, voxel, glyphRain, anime, thermal, blueprint, prism];

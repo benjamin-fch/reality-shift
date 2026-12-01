@@ -1,6 +1,7 @@
 // Phone UI around the engine: camera, world picker, reality slider, peek, glitch, capture.
 import { createRealityEngine } from './engine/reality-engine.js';
 import { createDemoSource } from './engine/demo-source.js';
+import { createDepthEstimator } from './engine/depth-estimator.js';
 import { WORLDS } from './engine/worlds/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -10,6 +11,7 @@ const els = {
   code: $('world-code'), name: $('world-name'), tagline: $('world-tagline'),
   realPct: $('real-pct'), fps: $('fps'), reality: $('reality'), peek: $('peek'),
   auto: $('auto'), flip: $('flip'), shot: $('shot'), toast: $('toast'),
+  depthStat: $('depth-stat'), depth: $('depth'),
 };
 
 const store = {
@@ -26,6 +28,8 @@ const ui = {
   facing: 'environment',
   stream: null,
   autoTimer: 0,
+  source: null,
+  depthSeen: false,
 };
 
 let fpsTick = 0;
@@ -37,6 +41,35 @@ try {
   els.bootCamera.hidden = true;
   els.bootDemo.hidden = true;
   throw err;
+}
+
+// ---------- Depth (only for worlds that need it) ----------
+const depth = createDepthEstimator({
+  onDepth(data, w, h) {
+    if (params.has('debug')) { let mn = 255, mx = 0; for (const v of data) { if (v < mn) mn = v; if (v > mx) mx = v; } console.log('depth', w, h, data.length, mn, mx, data.constructor.name); }
+    engine.setDepth(data, w, h);
+    if (!ui.depthSeen) { ui.depthSeen = true; engine.rescan(); }
+  },
+  onStatus(s) {
+    if (s.phase === 'loading') els.depth.textContent = `${Math.round(s.progress * 100)}%`;
+    else if (s.phase === 'ready') { els.depth.textContent = 'OK'; toast(`Scan prêt (${s.device === 'webgpu' ? 'GPU' : 'CPU'})`); }
+    else if (s.phase === 'running') els.depth.textContent = `${Math.round(s.ms)}ms`;
+    else if (s.phase === 'error') { els.depth.textContent = 'off'; toast('Scan indisponible : profondeur estimée'); }
+  },
+});
+
+function setSource(src) {
+  ui.source = src;
+  engine.setSource(src);
+  depth.setSource(src);
+  syncDepth();
+}
+
+function syncDepth() {
+  const needs = Boolean(WORLDS[ui.worldIndex].needsDepth);
+  els.depthStat.hidden = !needs;
+  if (needs && ui.source) depth.start(ui.source);
+  else depth.stop();
 }
 
 // ---------- Worlds ----------
@@ -69,6 +102,7 @@ function selectWorld(i, { glitch = true } = {}) {
     if (k === ui.worldIndex) c.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   });
   store.set('world', w.id);
+  syncDepth();
 }
 
 // ---------- Reality mix ----------
@@ -140,7 +174,7 @@ async function startCamera() {
   });
   els.video.srcObject = ui.stream;
   await els.video.play();
-  engine.setSource(els.video);
+  setSource(els.video);
 }
 
 function stopCamera() {
@@ -151,7 +185,8 @@ function stopCamera() {
 async function boot(useDemo = false) {
   if (useDemo) {
     stopCamera();
-    engine.setSource(createDemoSource());
+    const scene = params.get('demo') === 'street' ? 'street' : 'room';
+    setSource(createDemoSource(960, 720, scene));
     hideBoot();
     toast('Mode démo : scène de synthèse');
     return;

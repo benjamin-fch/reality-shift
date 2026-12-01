@@ -19,6 +19,9 @@ uniform float u_reality;   // 0 = full virtual, 1 = full reality
 uniform float u_reveal;    // glitch sweep position (0..1), < -0.5 = off
 uniform vec2  u_uvScale;   // cover-fit of the camera into the canvas
 uniform vec2  u_uvOffset;
+uniform sampler2D u_depth;  // relative closeness map (1 = near), rows top-down
+uniform float u_depthReady; // 0 = no real depth yet (fallback guess), 1 = model depth
+uniform float u_worldTime;  // seconds since the world was entered or rescanned
 
 in vec2 v_uv;
 out vec4 outColor;
@@ -26,6 +29,15 @@ out vec4 outColor;
 vec2 camUV(vec2 uv) { return clamp(uv * u_uvScale + u_uvOffset, 0.0, 1.0); }
 vec3 cam(vec2 uv)   { return texture(u_cam, camUV(uv)).rgb; }
 float luma(vec3 c)  { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+// Closeness in [0,1]: 1 = near the camera, 0 = far away.
+// Before the depth model answers, falls back to a floor-plane guess.
+float depthAt(vec2 uv) {
+  vec2 c = camUV(uv);
+  float real = texture(u_depth, vec2(c.x, 1.0 - c.y)).r;
+  float guess = clamp(0.85 - uv.y * 0.75 + (luma(cam(uv)) - 0.5) * 0.08, 0.0, 1.0);
+  return mix(guess, real, u_depthReady);
+}
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));

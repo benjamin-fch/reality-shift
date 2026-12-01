@@ -34,6 +34,15 @@ export function createRealityEngine({ canvas, worlds, maxPixelRatio = 1.5, onFra
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
 
+  // Depth map (single channel, uploaded top-down without flip; shader flips).
+  const depthTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, depthTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([128]));
+
   const state = {
     source: null,
     worldId: worlds[0].id,
@@ -44,7 +53,12 @@ export function createRealityEngine({ canvas, worlds, maxPixelRatio = 1.5, onFra
     t0: performance.now(),
     fps: 0,
     lastFrame: performance.now(),
+    worldStart: 0,
+    depthReady: 0,
+    depthTarget: 0,
   };
+
+  const now = () => (performance.now() - state.t0) / 1000;
 
   function sourceSize(src) {
     if (!src) return [1, 1];
@@ -105,6 +119,14 @@ export function createRealityEngine({ canvas, worlds, maxPixelRatio = 1.5, onFra
       else reveal = 1.15 - k * 1.3;
     }
 
+    state.depthReady += (state.depthTarget - state.depthReady) * 0.08;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, depthTex);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(p.u.depth, 1);
+    gl.uniform1f(p.u.depthReady, state.depthReady);
+    gl.uniform1f(p.u.worldTime, time - state.worldStart);
+
     gl.uniform1i(p.u.cam, 0);
     gl.uniform2f(p.u.res, canvas.width, canvas.height);
     gl.uniform1f(p.u.time, time);
@@ -125,10 +147,25 @@ export function createRealityEngine({ canvas, worlds, maxPixelRatio = 1.5, onFra
     setSource(src) { state.source = src; },
     setWorld(id) {
       if (!programs.has(id)) throw new Error(`Monde inconnu : ${id}`);
+      if (state.worldId !== id) state.worldStart = now();
       state.worldId = id;
     },
+    // Restart the world's entry animation (used by the scan world).
+    rescan() { state.worldStart = now(); },
+    // Upload a closeness map: Uint8 values, 255 = near, rows top-down.
+    setDepth(data, width, height) {
+      gl.bindTexture(gl.TEXTURE_2D, depthTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, width, height, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      state.depthTarget = 1;
+    },
+    clearDepth() { state.depthTarget = 0; },
     setReality(v) { state.reality = Math.min(1, Math.max(0, v)); },
-    reveal() { state.revealStart = (performance.now() - state.t0) / 1000; },
+    reveal() { state.revealStart = now(); },
     start() {
       if (state.running) return;
       state.running = true;
@@ -155,7 +192,7 @@ function buildProgram(gl, world) {
     throw new Error(`Link ${world.id}: ${gl.getProgramInfoLog(program)}`);
   }
   const u = {};
-  for (const name of ['cam', 'res', 'time', 'reality', 'reveal', 'uvScale', 'uvOffset']) {
+  for (const name of ['cam', 'res', 'time', 'reality', 'reveal', 'uvScale', 'uvOffset', 'depth', 'depthReady', 'worldTime']) {
     u[name] = gl.getUniformLocation(program, `u_${name}`);
   }
   return { program, aPos: gl.getAttribLocation(program, 'a_pos'), u };
